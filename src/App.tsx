@@ -1,4 +1,6 @@
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
+import { AlertDialog } from "@base-ui/react/alert-dialog";
+import { Dialog } from "@base-ui/react/dialog";
 import { exhibits } from "./exhibits";
 
 const STORAGE_KEY = "locus.room.v1";
@@ -50,6 +52,8 @@ function App() {
   const [slots, setSlots] = useState<RoomSlots>(loadSlots);
   const [isEditing, setIsEditing] = useState(false);
   const [editingSlot, setEditingSlot] = useState<number | null>(null);
+  const [editorMode, setEditorMode] = useState<"add" | "edit">("add");
+  const [deletingSlot, setDeletingSlot] = useState<number | null>(null);
   const [dragSource, setDragSource] = useState<number | null>(null);
   const [formUrl, setFormUrl] = useState("");
   const [formNote, setFormNote] = useState("");
@@ -60,17 +64,9 @@ function App() {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slots));
   }, [slots]);
 
-  useEffect(() => {
-    if (editingSlot === null) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setEditingSlot(null);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [editingSlot]);
-
   const openEditor = (slotIndex: number) => {
     const item = slots[slotIndex];
+    setEditorMode(item ? "edit" : "add");
     setEditingSlot(slotIndex);
     setFormUrl(item?.url ?? "");
     setFormNote(item?.note ?? "");
@@ -104,8 +100,10 @@ function App() {
     }
   };
 
-  const removeItem = (slotIndex: number) => {
-    setSlots((current) => current.map((item, index) => (index === slotIndex ? null : item)));
+  const removeItem = () => {
+    if (deletingSlot === null) return;
+    setSlots((current) => current.map((item, index) => (index === deletingSlot ? null : item)));
+    setDeletingSlot(null);
     setStatus("削除しました");
   };
 
@@ -183,7 +181,7 @@ function App() {
                         <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
                       </svg>
                     </button>
-                    <button className="icon-button delete-action" type="button" onClick={() => removeItem(slotIndex)} aria-label="URLを削除">
+                    <button className="icon-button delete-action" type="button" onClick={() => setDeletingSlot(slotIndex)} aria-label="URLを削除">
                       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M4 7h16" />
                         <path d="M10 11v6M14 11v6" />
@@ -207,16 +205,12 @@ function App() {
 
       <p className="sr-only" aria-live="polite">{status}</p>
 
-      {editingSlot !== null && (
-        <div className="dialog-backdrop" onMouseDown={() => setEditingSlot(null)}>
-          <section
-            className="item-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="item-dialog-title"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <h2 id="item-dialog-title">{slots[editingSlot] ? "URLを編集" : "URLを追加"}</h2>
+      <Dialog.Root open={editingSlot !== null} onOpenChange={(open) => !open && setEditingSlot(null)}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="dialog-backdrop" />
+          <Dialog.Viewport className="dialog-viewport">
+            <Dialog.Popup className="item-dialog">
+              <Dialog.Title>{editorMode === "edit" ? "URLを編集" : "URLを追加"}</Dialog.Title>
             <form onSubmit={saveItem}>
               <label>
                 URL
@@ -228,13 +222,34 @@ function App() {
               </label>
               {formError && <p className="form-error">{formError}</p>}
               <div className="dialog-actions">
-                <button type="button" onClick={() => setEditingSlot(null)}>キャンセル</button>
+                <Dialog.Close>キャンセル</Dialog.Close>
                 <button className="primary-action" type="submit">保存</button>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+            </Dialog.Popup>
+          </Dialog.Viewport>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <AlertDialog.Root open={deletingSlot !== null} onOpenChange={(open) => !open && setDeletingSlot(null)}>
+        <AlertDialog.Portal>
+          <AlertDialog.Backdrop className="dialog-backdrop" />
+          <AlertDialog.Viewport className="dialog-viewport">
+            <AlertDialog.Popup className="item-dialog confirmation-dialog">
+              <AlertDialog.Title>展示から削除しますか？</AlertDialog.Title>
+              <AlertDialog.Description>
+                {deletingSlot !== null && slots[deletingSlot]
+                  ? `「${slots[deletingSlot].note || slots[deletingSlot].title}」をこの展示から削除します。`
+                  : "このURLを展示から削除します。"}
+              </AlertDialog.Description>
+              <div className="dialog-actions">
+                <AlertDialog.Close>キャンセル</AlertDialog.Close>
+                <button className="danger-action" type="button" onClick={removeItem}>削除する</button>
+              </div>
+            </AlertDialog.Popup>
+          </AlertDialog.Viewport>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
     </main>
   );
 }
