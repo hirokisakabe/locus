@@ -8,6 +8,8 @@ export type Exhibit = {
   caption: string;
   note: string;
   accent: string;
+  url: string;
+  image: string;
 };
 
 export const exhibits: Exhibit[] = [
@@ -19,6 +21,8 @@ export const exhibits: Exhibit[] = [
     caption: "気になったページを、すぐ保存。",
     note: "集めたものは、まだ展示になる前の収蔵品。Locusへ持ち込む入口になるかもしれない。",
     accent: "#507786",
+    url: "https://bkmk.tokyo/",
+    image: "/previews/bkmk.svg",
   },
   {
     id: "pptx",
@@ -28,6 +32,8 @@ export const exhibits: Exhibit[] = [
     caption: "PowerPointを、作ることと見ること。",
     note: "別々に育った二つの道具を、一枚の壁面で関係として見せる。",
     accent: "#93685c",
+    url: "https://www.microsoft.com/microsoft-365/powerpoint",
+    image: "/previews/pom.svg",
   },
   {
     id: "museum",
@@ -37,6 +43,8 @@ export const exhibits: Exhibit[] = [
     caption: "何も置かれていない場所も、展示の一部だった。",
     note: "作品そのものではなく、距離、光、順路を持ち帰る。最近の美術館巡りから。",
     accent: "#a99b74",
+    url: "https://www.mot-art-museum.jp/",
+    image: "/previews/museum.svg",
   },
   {
     id: "zatsudan",
@@ -46,6 +54,8 @@ export const exhibits: Exhibit[] = [
     caption: "話題が決まっていない声を、作業の隣に置く。",
     note: "ゲームでもニュースでもなく、雑談だけを聴きたい夜のための小さな入口。",
     accent: "#776e8f",
+    url: "https://open.spotify.com/",
+    image: "/previews/zatsudan.svg",
   },
   {
     id: "strata",
@@ -55,6 +65,8 @@ export const exhibits: Exhibit[] = [
     caption: "時間は、平らに並ばず積み重なる。",
     note: "リンクでも画像でもないものを、部屋の中心に置いたらどう見えるだろう。",
     accent: "#6e7d70",
+    url: "https://www.are.na/",
+    image: "/previews/strata.svg",
   },
 ];
 
