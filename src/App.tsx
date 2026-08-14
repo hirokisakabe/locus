@@ -1,10 +1,12 @@
-import { useEffect, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog } from "@base-ui/react/dialog";
 import { exhibits } from "./exhibits";
+import { fetchLinkPreview } from "./linkPreview";
 
 const STORAGE_KEY = "locus.room.v1";
 const SLOT_COUNT = 5;
+const FALLBACK_IMAGE = "/previews/placeholder.svg";
 
 type RoomItem = {
   id: string;
@@ -12,6 +14,7 @@ type RoomItem = {
   title: string;
   note: string;
   image: string;
+  previewFetched?: boolean;
 };
 
 type RoomSlots = Array<RoomItem | null>;
@@ -22,6 +25,7 @@ const defaultSlots: RoomSlots = exhibits.map((exhibit) => ({
   title: exhibit.title,
   note: "",
   image: exhibit.image,
+  previewFetched: false,
 }));
 
 function isRoomItem(value: unknown): value is RoomItem {
@@ -50,6 +54,7 @@ function hostnameFor(url: string) {
 
 function App() {
   const [slots, setSlots] = useState<RoomSlots>(loadSlots);
+  const didStartPreviewMigration = useRef(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editingSlot, setEditingSlot] = useState<number | null>(null);
   const [editorMode, setEditorMode] = useState<"add" | "edit">("add");
@@ -62,6 +67,33 @@ function App() {
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slots));
+  }, [slots]);
+
+  useEffect(() => {
+    if (didStartPreviewMigration.current) return;
+    didStartPreviewMigration.current = true;
+
+    const migrateLocalPreviews = async () => {
+      for (const candidate of slots.filter((item): item is RoomItem => Boolean(item && item.previewFetched !== true))) {
+        try {
+          const preview = await fetchLinkPreview(candidate.url);
+          setSlots((currentSlots) => currentSlots.map((item) =>
+            item?.id === candidate.id && item.url === candidate.url
+              ? {
+                  ...item,
+                  title: preview.title ?? item.title,
+                  image: preview.image ?? item.image,
+                  previewFetched: true,
+                }
+              : item,
+          ));
+        } catch {
+          // Keep the local preview when metadata is unavailable.
+        }
+      }
+    };
+
+    void migrateLocalPreviews();
   }, [slots]);
 
   const openEditor = (slotIndex: number) => {
@@ -88,13 +120,32 @@ function App() {
         url: normalizedUrl,
         title: isSameUrl ? current.title : hostnameFor(normalizedUrl),
         note: formNote.trim(),
-        image: isSameUrl ? current.image : "/previews/placeholder.svg",
+        image: isSameUrl ? current.image : FALLBACK_IMAGE,
+        previewFetched: isSameUrl ? current.previewFetched : false,
       };
       setSlots((currentSlots) =>
         currentSlots.map((item, index) => (index === editingSlot ? nextItem : item)),
       );
       setEditingSlot(null);
-      setStatus("保存しました");
+      setStatus(isSameUrl ? "保存しました" : "保存しました。OGP画像を取得しています");
+
+      if (!isSameUrl) {
+        void fetchLinkPreview(normalizedUrl)
+          .then((preview) => {
+            setSlots((currentSlots) => currentSlots.map((item) =>
+              item?.id === nextItem.id && item.url === normalizedUrl
+                ? {
+                    ...item,
+                    title: preview.title ?? item.title,
+                    image: preview.image ?? item.image,
+                    previewFetched: true,
+                  }
+                : item,
+            ));
+            setStatus(preview.image ? "OGP画像を取得しました" : "保存しました。OGP画像は見つかりませんでした");
+          })
+          .catch(() => setStatus("保存しました。OGP画像を取得できませんでした"));
+      }
     } catch {
       setFormError("http:// または https:// から始まるURLを入力してください");
     }
@@ -149,7 +200,7 @@ function App() {
                 rel="noreferrer"
                 aria-label={`${item.note || item.title}: ${item.url}`}
               >
-                <span className="preview-image"><img src={item.image} alt="" /></span>
+                <span className="preview-image"><img src={item.image} alt="" onError={(event) => { event.currentTarget.src = FALLBACK_IMAGE; }} /></span>
                 <span className="preview-meta">
                   <strong>{item.note || item.title}</strong>
                   <span>{hostnameFor(item.url)}</span>
@@ -164,7 +215,7 @@ function App() {
                 onDragStart={() => setDragSource(slotIndex)}
                 onDragEnd={() => setDragSource(null)}
               >
-                <span className="preview-image"><img src={item.image} alt="" /></span>
+                <span className="preview-image"><img src={item.image} alt="" onError={(event) => { event.currentTarget.src = FALLBACK_IMAGE; }} /></span>
                 <span className="preview-meta">
                   <strong>{item.note || item.title}</strong>
                   <span>{hostnameFor(item.url)}</span>
